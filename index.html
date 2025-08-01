@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Roblox GFX Generator</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #f5f5f5;
+      padding: 20px;
+    }
+    .container {
+      max-width: 800px;
+      margin: auto;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 0 20px rgba(0,0,0,0.1);
+    }
+    canvas {
+      width: 100%;
+      max-width: 512px;
+      margin-top: 15px;
+      border-radius: 12px;
+      border: 1px solid #ccc;
+    }
+    input, select, button {
+      width: 100%;
+      margin: 10px 0;
+      padding: 10px;
+      font-size: 16px;
+    }
+    #status {
+      margin-top: 10px;
+      font-weight: bold;
+      color: green;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>🎨 Roblox GFX Generator</h2>
+
+    <label>Nick gracza Roblox:</label>
+    <input type="text" id="username" placeholder="np. Builderman">
+
+    <label>Wybierz tło:</label>
+    <select id="backgroundSelect">
+      <option value="none">Brak tła</option>
+      <option value="bg1">Tło 1</option>
+      <option value="bg2">Tło 2</option>
+    </select>
+    <input type="file" id="customBg" accept="image/*">
+
+    <label>Efekty:</label>
+    <select id="effect">
+      <option value="none">Brak</option>
+      <option value="blur">Rozmycie</option>
+      <option value="contrast">Kontrast</option>
+      <option value="shadow">Cień</option>
+    </select>
+
+    <button onclick="generate()">🎬 Stwórz GFX</button>
+    <canvas id="gfxCanvas" width="512" height="512"></canvas>
+    <button onclick="download()">⬇️ Pobierz</button>
+
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gfxCanvas');
+    const ctx = canvas.getContext('2d');
+    const statusDiv = document.getElementById('status');
+    let avatarImg = new Image();
+    let bgImg = new Image();
+    let avatarLoaded = false;
+
+    const backgrounds = {
+      bg1: 'https://i.imgur.com/fBG5S3p.jpg',
+      bg2: 'https://i.imgur.com/XWSQ2cE.jpg'
+    };
+
+    document.getElementById('backgroundSelect').addEventListener('change', function () {
+      const bg = this.value;
+      if (bg !== 'none') {
+        bgImg.src = backgrounds[bg];
+      } else {
+        bgImg.src = '';
+      }
+    });
+
+    document.getElementById('customBg').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (event) {
+        bgImg.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function applyEffect(effect) {
+      if (effect === 'blur') {
+        ctx.filter = 'blur(3px)';
+      } else if (effect === 'contrast') {
+        ctx.filter = 'contrast(150%)';
+      } else {
+        ctx.filter = 'none';
+      }
+
+      if (effect === 'shadow') {
+        ctx.shadowColor = 'rgba(0,0,0,0.4)';
+        ctx.shadowBlur = 20;
+        ctx.shadowOffsetX = 10;
+        ctx.shadowOffsetY = 10;
+      } else {
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+      }
+    }
+
+    async function getUserId(username) {
+      const response = await fetch(`https://users.roblox.com/v1/usernames/users`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usernames: [username] })
+      });
+
+      const data = await response.json();
+      if (data.data && data.data.length > 0) {
+        return data.data[0].id;
+      } else {
+        throw new Error('Nie znaleziono gracza!');
+      }
+    }
+
+    async function generate() {
+      const username = document.getElementById('username').value.trim();
+      const effect = document.getElementById('effect').value;
+
+      if (!username) {
+        alert("Wpisz nick gracza!");
+        return;
+      }
+
+      statusDiv.textContent = '⏳ Ładowanie...';
+
+      try {
+        const userId = await getUserId(username);
+        const thumbUrl = `https://www.roblox.com/headshot-thumbnail/image?userId=${userId}&width=420&height=420&format=png`;
+
+        avatarImg = new Image();
+        avatarImg.crossOrigin = "anonymous";
+        avatarImg.src = thumbUrl;
+
+        avatarImg.onload = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          if (bgImg.src) {
+            ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+          } else {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+
+          applyEffect(effect);
+          ctx.drawImage(avatarImg, 96, 96, 320, 320);
+
+          statusDiv.textContent = '✅ Gotowe!';
+        };
+
+        avatarImg.onerror = () => {
+          statusDiv.textContent = '❌ Błąd wczytywania avatara.';
+        };
+
+      } catch (err) {
+        statusDiv.textContent = '❌ ' + err.message;
+      }
+    }
+
+    function download() {
+      const link = document.createElement('a');
+      link.download = 'roblox_gfx.png';
+      link.href = canvas.toDataURL();
+      link.click();
+      statusDiv.textContent = '✅ Pobrano!';
+    }
+  </script>
+</body>
+</html>
